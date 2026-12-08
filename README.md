@@ -9,7 +9,7 @@ The script needs a username and password to access the zone files. If you do not
 Each run:
 
 1. Reads `getabusix.conf` from `/etc`, then `/usr/local/etc`, then the script's own directory, and stops at the first one it finds.
-2. Creates `DESTPATH/.lock` containing its process ID, so two runs never overlap. If the lock exists and its process is still running, the script exits. If that process is gone, for example after a crash or reboot, the stale lock is removed and the run continues. A lock file without a process ID comes from an older version of the script and is never removed automatically, so delete it by hand if no other run is active.
+2. Creates `DESTPATH/.lock` containing its process ID, so two runs never overlap. If the lock exists and its process is still running, the script exits. If that process is gone, for example after a crash or reboot, the stale lock is removed and the run continues. When several runs find the same stale lock at once, only one takes it over (through `DESTPATH/.lock.takeover`); the others exit. A lock file without a process ID comes from an older version of the script and is never removed automatically, so delete it by hand if no other run is active.
 3. Waits a random 1 to 20 seconds to spread the load on the rsync servers (skipped with `--debug`).
 4. Mirrors the `lists` rsync module from `RSYNCPOOL` into `DESTPATH`, and the `beta-lists` module into `BETA_DESTPATH` when that is set. Files are written to a temporary directory first and moved into place together, so rbldnsd never reads a half-written zone. A failed download is retried three times.
 5. Logs a notice if the `SCRIPT_VERSION` file in the downloaded data names a newer version than the script's own (`VERSION=3`).

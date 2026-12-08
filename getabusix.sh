@@ -21,7 +21,10 @@ LOCKED=""
 
 release_lock() {
     if [ -n "$LOCKED" ]; then
-        rm -f "$DESTPATH/.lock"
+        # Only remove the lock if it is still ours.
+        if [ "$(cat "$DESTPATH/.lock" 2>/dev/null)" = "$$" ]; then
+            rm -f "$DESTPATH/.lock"
+        fi
         LOCKED=""
     fi
 }
@@ -147,10 +150,37 @@ acquire_lock() {
         return 1
     fi
 
-    log "Removing stale lock file from process $holder, which is no longer running."
-    rm -f "$DESTPATH/.lock"
+    # Two runs can both find the same stale lock. Removing it blindly would
+    # let the slower run delete the lock the faster one has just created,
+    # and both would download into DESTPATH at once. So only one run may
+    # take over a stale lock: whoever creates .lock.takeover (atomically,
+    # like the lock itself). It removes the lock only if it still names the
+    # dead process, then creates its own.
+    if ! ( set -C; echo "$$" > "$DESTPATH/.lock.takeover" ) 2>/dev/null; then
+        takeover=$(cat "$DESTPATH/.lock.takeover" 2>/dev/null)
+        case "$takeover" in
+            ''|*[!0-9]*) ;;
+            *)
+                if ! ps -p "$takeover" > /dev/null 2>&1; then
+                    log "Takeover file from process $takeover found, which is no longer running."
+                    log "If no other getabusix.sh is running, remove $DESTPATH/.lock and $DESTPATH/.lock.takeover. Quitting."
+                    return 1
+                fi
+                ;;
+        esac
+        log "Another run is taking over the stale lock. Quitting."
+        return 1
+    fi
+
+    if [ "$(cat "$DESTPATH/.lock" 2>/dev/null)" = "$holder" ]; then
+        log "Removing stale lock file from process $holder, which is no longer running."
+        rm -f "$DESTPATH/.lock"
+    fi
     if create_lock; then
         LOCKED=1
+    fi
+    rm -f "$DESTPATH/.lock.takeover"
+    if [ -n "$LOCKED" ]; then
         return 0
     fi
     log "Lock file found. Quitting."

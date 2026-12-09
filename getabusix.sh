@@ -7,7 +7,7 @@
 #  Configure via getabusix.conf; this file is replaced on upgrade.
 #################################################################
 
-VERSION=3
+VERSION=4
 
 LOGGER=$(command -v logger)
 

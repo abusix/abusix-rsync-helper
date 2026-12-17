@@ -49,13 +49,19 @@ BETA_RSYNCMODULE="beta-lists"
 # The --exclude directives ensure that no temporary files are
 # included in the rsync and is important because it ensures the
 # lockfile can be in the same directory as the zone files.
-# --chmod along with --no-perms and --no-group prevents issues
-# with ownership being copied from the rsync server which will
-# differ as the uid/gids will be different across different OSes.
-# So this ensures that the files will be owned by whatever user
-# does the rsync and that files can still be read by anyone
-# (including rbldnsd).
-RSYNCOPTS="-azivv --partial-dir=.incomplete --delete-delay --exclude=.incomplete/ --exclude=.* --exclude=*.tmp --delay-updates --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r --no-perms --no-group"
+# --chmod along with --no-perms, --no-owner and --no-group keeps
+# ownership and permissions under local control instead of copying
+# them from the rsync server, where the uid/gids differ across
+# different OSes. So this ensures that the files will be owned by
+# whatever user does the rsync and that files can still be read by
+# anyone (including rbldnsd).
+# The options are spelled out instead of using archive mode (-a),
+# which would also copy owners and groups and transfer symbolic links,
+# devices and other special files. Only regular files and directories
+# are published: without -l, -L, -D, --devices and --specials, rsync
+# skips symbolic links, devices, FIFOs and sockets instead of
+# following or installing them.
+RSYNCOPTS="-rtzivv --no-owner --no-group --no-perms --partial-dir=.incomplete --delete-delay --exclude=.incomplete/ --exclude=.* --exclude=*.tmp --delay-updates --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r"
 
 # Look for config
 if [ -f "/etc/getabusix.conf" ]; then
